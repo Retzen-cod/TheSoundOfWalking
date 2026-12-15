@@ -1,6 +1,5 @@
 package io.github.amiralimollaei.mods.thesoundofwalking.sound.pack;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -24,16 +23,23 @@ import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundEventRegistration;
 import net.minecraft.client.resources.sounds.SoundEventRegistrationSerializer;
 import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
+//? if >=26.4
+//import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 /** adapts Presence Footsteps packs to the current pack format in memory. */
 public final class LegacySoundPack implements SoundPack, SoundPack.SoundEvents {
     private static final String STEREO = "presencefootsteps";
-    private static final String MONO = "presencefootstepsmono";
-    private static final String LEGACY_EVENT_PREFIX = "pf_presence.";
+    private static final String MONO = STEREO+"mono";
+    private static final String UPSTREAM_EVENT_PREFIX = "pf_presence.";
+    private static final String UPSTREAM_SUBTITLE_PREFIX = "subtitles.pf.";
     private static final String NATIVE_EVENT_PREFIX = "walking.";
+    private static final String NATIVE_SUBTITLE_PREFIX = "subtitles." + TheSoundOfWalking.MOD_ID;
     private static final Identifier LIBRARY_V2 = Identifier.fromNamespaceAndPath(STEREO, "config/acoustics.json");
     private static final Gson SOUNDS_JSON = new GsonBuilder()
             .registerTypeAdapter(SoundEventRegistration.class, new SoundEventRegistrationSerializer()).create();
@@ -49,58 +55,38 @@ public final class LegacySoundPack implements SoundPack, SoundPack.SoundEvents {
         return new LegacySoundPack(new MinecraftSoundPack(resources), sounds);
     }
 
-    private static boolean isLegacyNamespace(String namespace) {
+    public static boolean isLegacyNamespace(String namespace) {
         return namespace.equals(STEREO) || namespace.equals(MONO);
     }
 
-    public static SoundEventRegistration adaptRegistration(Identifier event, SoundEventRegistration registration,
-            Map<Identifier, ?> soundFiles) {
-        if (registration == null || !isLegacyNamespace(event.getNamespace())) {
-            return registration;
+    @Nullable
+    //? if >=26.4 {
+    /*public static WeighedSoundEvents withSubtitleFallback(Identifier event, @Nullable Component subtitle) {
+        if (subtitle == null || !(subtitle.getContents() instanceof TranslatableContents original)) {
+            return null;
+        }
+        String key = original.getKey();
+    *///?} else {
+    public static WeighedSoundEvents withSubtitleFallback(Identifier event, @Nullable String key) {
+    //?}
+        if (key == null || !key.startsWith(UPSTREAM_SUBTITLE_PREFIX) || !isLegacyNamespace(event.getNamespace())) {
+            return null;
         }
 
-        List<Sound> samples = registration.getSounds();
-        List<Sound> filtered = null;
-        for (int i = 0; i < samples.size(); i++) {
-            Sound sample = samples.get(i);
-            if (sample.getType() == Sound.Type.FILE && !soundFiles.containsKey(sample.getPath())) {
-                if (filtered == null) {
-                    filtered = new ArrayList<>(samples.size() - 1);
-                    filtered.addAll(samples.subList(0, i));
-                }
-            } else if (filtered != null) {
-                filtered.add(sample);
-            }
-        }
-        if (filtered == null) {
-            return registration;
-        }
+        String fallbackKey = NATIVE_SUBTITLE_PREFIX + "." + key.substring(UPSTREAM_SUBTITLE_PREFIX.length());
+        Component fallback = Component.translatable(fallbackKey);
         //? if >=26.4 {
-        /*return new SoundEventRegistration(filtered, registration.isReplace(), null) {
+        /*return new WeighedSoundEvents(subtitle) {
+        *///?} else {
+        return new WeighedSoundEvents(event, key) {
+        //?}
             @Override
-            public net.minecraft.network.chat.Component getSubtitle() {
-                return registration.getSubtitle();
+            public Component getSubtitle() {
+                Language language = Language.getInstance();
+                return !language.has(key) && language.has(fallbackKey) ? fallback : super.getSubtitle();
             }
         };
-        *///?} else {
-        return new SoundEventRegistration(filtered, registration.isReplace(), registration.getSubtitle());
-        //?}
     }
-
-    @Nullable
-    public static String subtitleFallbackKey(Identifier event, @Nullable String subtitle) {
-        String prefix = "subtitles.pf.";
-        if (subtitle != null && subtitle.startsWith(prefix) && isLegacyNamespace(event.getNamespace())) {
-            return "subtitles." + TheSoundOfWalking.MOD_ID + "." + subtitle.substring(prefix.length());
-        }
-        return null;
-    }
-
-    //? if >=26.4 {
-    /*public interface SubtitleFallback {
-        void walking$setSubtitleFallback(Identifier event, @Nullable net.minecraft.network.chat.Component subtitle);
-    }
-    *///?}
 
     private LegacySoundPack(MinecraftSoundPack current, SoundManager sounds) {
         this.current = current;
@@ -263,7 +249,7 @@ public final class LegacySoundPack implements SoundPack, SoundPack.SoundEvents {
     private Identifier preferredVariant(Identifier requested, boolean local) {
         String path = requested.getPath();
         if (path.startsWith(NATIVE_EVENT_PREFIX)) {
-            path = LEGACY_EVENT_PREFIX + path.substring(NATIVE_EVENT_PREFIX.length());
+            path = UPSTREAM_EVENT_PREFIX + path.substring(NATIVE_EVENT_PREFIX.length());
         }
         var legacy = Identifier.fromNamespaceAndPath(local ? STEREO : MONO, path);
         boolean currentPlayable = SoundEvents.isPlayable(requested, sounds);
@@ -281,7 +267,7 @@ public final class LegacySoundPack implements SoundPack, SoundPack.SoundEvents {
         if (isLegacyNamespace(namespace)) {
             return Identifier.fromNamespaceAndPath(SoundEvents.namespace(namespace.equals(STEREO)), nativePath(path));
         }
-        if (path.startsWith(LEGACY_EVENT_PREFIX)
+        if (path.startsWith(UPSTREAM_EVENT_PREFIX)
                 && (namespace.equals(SoundEvents.namespace(true)) || namespace.equals(SoundEvents.namespace(false)))) {
             return Identifier.fromNamespaceAndPath(namespace, nativePath(path));
         }
@@ -289,8 +275,8 @@ public final class LegacySoundPack implements SoundPack, SoundPack.SoundEvents {
     }
 
     private static String nativePath(String path) {
-        return path.startsWith(LEGACY_EVENT_PREFIX)
-                ? NATIVE_EVENT_PREFIX + path.substring(LEGACY_EVENT_PREFIX.length())
+        return path.startsWith(UPSTREAM_EVENT_PREFIX)
+                ? NATIVE_EVENT_PREFIX + path.substring(UPSTREAM_EVENT_PREFIX.length())
                 : path;
     }
 

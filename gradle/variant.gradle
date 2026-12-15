@@ -117,15 +117,13 @@ processResources {
         expand(metadata) { escapeBackslash = true }
     }
     def legacyDebugOverlay = sc.current.parsed.matches('<1.21.11')
-    def preparationSubtitles = sc.current.parsed.matches('>=26.4')
-    inputs.properties(legacyDebugOverlay: legacyDebugOverlay, preparationSubtitles: preparationSubtitles)
+    inputs.property('legacyDebugOverlay', legacyDebugOverlay)
     filesMatching('the_sound_of_walking.mixin.json') {
         filter { String line ->
             switch (line.trim()) {
                 case '"MDebugScreenEntries",': return legacyDebugOverlay ? null : line
                 case '"MDebugHudGui",': return legacyDebugOverlay ? line : null
                 case '"MDebugScreenOverlay",': return legacyDebugOverlay ? line : null
-                case '"MSoundPreparationSubtitles",': return preparationSubtitles ? line : null
                 default: return line
             }
         }

@@ -15,10 +15,7 @@
       "MDebugScreenEntries",
       "MDebugScreenOverlay",
       "MLivingEntity",
-      "MSoundManager",
       "MSoundPreparations",
-      "MSoundPreparationSubtitles",
-      "MSoundSystem",
-      "MWeighedSoundEvents"
+      "MSoundSystem"
     ]
 }
