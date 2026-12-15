@@ -15,6 +15,7 @@
       "MDebugScreenEntries",
       "MDebugScreenOverlay",
       "MLivingEntity",
+      "MSoundManager",
       "MSoundPreparations",
       "MSoundSystem"
     ]

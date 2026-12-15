@@ -1,5 +1,7 @@
 package io.github.amiralimollaei.mods.thesoundofwalking.mixins;
 
+import java.util.Map;
+
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 //? if >=26.4 {
@@ -7,15 +9,25 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.network.chat.Component;
 *///?}
 import io.github.amiralimollaei.mods.thesoundofwalking.sound.pack.LegacySoundPack;
+import io.github.amiralimollaei.mods.thesoundofwalking.sound.pack.PackSoundEvent;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceProvider;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(targets = "net.minecraft.client.sounds.SoundManager$Preparations")
-abstract class MSoundPreparations {
+abstract class MSoundPreparations implements PackSoundEvent.Lookup {
+    @Shadow @Final private Map<Identifier, WeighedSoundEvents> registry;
+
+    @Override
+    public WeighedSoundEvents theSoundOfWalking$getEvent(Identifier id) {
+        return registry.get(id);
+    }
+
     @WrapOperation(
             method = "handleRegistration",
             at = @At(
@@ -38,14 +50,14 @@ abstract class MSoundPreparations {
             require = 1
     )
     //? if >=26.4 {
-    /*private WeighedSoundEvents createEvent(Component subtitle, Operation<WeighedSoundEvents> create,
+    /*private WeighedSoundEvents theSoundOfWalking$createEvent(Component subtitle, Operation<WeighedSoundEvents> create,
             @Local(argsOnly = true) Identifier event) {
-        var legacy = LegacySoundPack.withSubtitleFallback(event, subtitle);
-        return legacy != null ? legacy : create.call(subtitle);
+        return LegacySoundPack.isSoundNamespace(event.getNamespace())
+                ? new PackSoundEvent(event, subtitle) : create.call(subtitle);
     *///?} else {
-    private WeighedSoundEvents theSoundOfWalking$createEvent(Identifier location, String subtitle, Operation<WeighedSoundEvents> create) {
-        var legacy = LegacySoundPack.withSubtitleFallback(location, subtitle);
-        return legacy != null ? legacy : create.call(location, subtitle);
+    private WeighedSoundEvents theSoundOfWalking$createEvent(Identifier event, String subtitle, Operation<WeighedSoundEvents> create) {
+        return LegacySoundPack.isSoundNamespace(event.getNamespace())
+                ? new PackSoundEvent(event, subtitle) : create.call(event, subtitle);
     //?}
     }
 }
