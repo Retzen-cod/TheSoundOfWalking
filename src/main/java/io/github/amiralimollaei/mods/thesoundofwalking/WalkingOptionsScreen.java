@@ -118,7 +118,7 @@ public class WalkingOptionsScreen {
                                                 .formatValue(EntitySelector::getOptionName)
                                         )
                                         .build())
-                                .option(createOnOffOption("footwear", true, config::getEnabledFootwear, config::setGlobal))
+                                .option(createOnOffOption("footwear", true, config::getEnabledFootwear, config::setFootwear))
                                 .option(createOnOffOption("exclusive_mode", false, config::isExclusiveMode, config::setExclusive))
                                 .build())
                         .group(OptionGroup.createBuilder()
